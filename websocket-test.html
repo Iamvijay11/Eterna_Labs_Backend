@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Order Execution Engine - WebSocket Test</title>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            max-width: 800px;
+            margin: 50px auto;
+            padding: 20px;
+            background: #f5f5f5;
+        }
+        .container {
+            background: white;
+            padding: 30px;
+            border-radius: 10px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+        h1 {
+            color: #333;
+            margin-bottom: 30px;
+        }
+        button {
+            background: #4CAF50;
+            color: white;
+            padding: 12px 24px;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 16px;
+            margin: 10px 5px;
+        }
+        button:hover {
+            background: #45a049;
+        }
+        button:disabled {
+            background: #ccc;
+            cursor: not-allowed;
+        }
+        #log {
+            background: #1e1e1e;
+            color: #d4d4d4;
+            padding: 20px;
+            border-radius: 5px;
+            margin-top: 20px;
+            max-height: 500px;
+            overflow-y: auto;
+            font-family: 'Courier New', monospace;
+            font-size: 14px;
+            line-height: 1.6;
+        }
+        .log-entry {
+            margin: 5px 0;
+            padding: 5px;
+            border-left: 3px solid transparent;
+        }
+        .log-success { color: #4ec9b0; border-color: #4ec9b0; }
+        .log-info { color: #9cdcfe; border-color: #9cdcfe; }
+        .log-warning { color: #dcdcaa; border-color: #dcdcaa; }
+        .log-error { color: #f48771; border-color: #f48771; }
+        .log-status { color: #c586c0; border-color: #c586c0; }
+        .status-badge {
+            display: inline-block;
+            padding: 4px 8px;
+            border-radius: 3px;
+            font-weight: bold;
+            margin-left: 10px;
+        }
+        .badge-pending { background: #ffa726; }
+        .badge-routing { background: #42a5f5; }
+        .badge-building { background: #ab47bc; }
+        .badge-submitted { background: #5c6bc0; }
+        .badge-confirmed { background: #66bb6a; }
+        .badge-failed { background: #ef5350; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🚀 Order Execution Engine - WebSocket Test</h1>
+        <p>Click the button below to submit an order and watch live WebSocket updates!</p>
+        
+        <button id="submitBtn" onclick="submitOrder()">Submit Order & Connect WebSocket</button>
+        <button onclick="clearLog()">Clear Log</button>
+        
+        <div id="log"></div>
+    </div>
+
+    <script>
+        let ws = null;
+
+        function log(message, type = 'info') {
+            const logDiv = document.getElementById('log');
+            const entry = document.createElement('div');
+            entry.className = `log-entry log-${type}`;
+            entry.innerHTML = message;
+            logDiv.appendChild(entry);
+            logDiv.scrollTop = logDiv.scrollHeight;
+        }
+
+        function clearLog() {
+            document.getElementById('log').innerHTML = '';
+        }
+
+        function submitOrder() {
+            const btn = document.getElementById('submitBtn');
+            btn.disabled = true;
+            btn.textContent = 'Processing...';
+            
+            clearLog();
+            log('📤 Submitting order...', 'info');
+
+            // 1. Submit order
+            fetch('http://localhost:3000/api/orders/execute', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    type: 'MARKET',
+                    tokenIn: 'SOL',
+                    tokenOut: 'USDC',
+                    amountIn: 10,
+                    slippage: 0.01
+                })
+            })
+            .then(res => res.json())
+            .then(data => {
+                log(`✅ Order created: <strong>ID #${data.orderId}</strong>`, 'success');
+                log(`🔌 Connecting WebSocket for Order #${data.orderId}...`, 'info');
+                
+                // 2. Connect WebSocket immediately
+                ws = new WebSocket(`ws://localhost:3000/api/orders/ws?orderId=${data.orderId}`);
+                
+                ws.onopen = () => {
+                    log('🔗 WebSocket connected successfully!', 'success');
+                };
+                
+                ws.onmessage = (event) => {
+                    const update = JSON.parse(event.data);
+                    
+                    if (update.message) {
+                        // Initial connection message
+                        log(`💬 ${update.message}`, 'info');
+                    } else if (update.status) {
+                        // Status update
+                        const statusBadge = `<span class="status-badge badge-${update.status}">${update.status.toUpperCase()}</span>`;
+                        let details = '';
+                        
+                        if (update.data) {
+                            if (update.data.quotes) {
+                                details = `<br>&nbsp;&nbsp;&nbsp;&nbsp;📊 Comparing ${update.data.quotes.length} DEX quotes...`;
+                            }
+                            if (update.data.selectedDex) {
+                                details = `<br>&nbsp;&nbsp;&nbsp;&nbsp;✨ Selected DEX: <strong>${update.data.selectedDex}</strong>`;
+                            }
+                            if (update.data.txHash) {
+                                details = `<br>&nbsp;&nbsp;&nbsp;&nbsp;📝 TX Hash: ${update.data.txHash.substring(0, 20)}...`;
+                                details += `<br>&nbsp;&nbsp;&nbsp;&nbsp;💰 Executed Price: ${update.data.executedPrice}`;
+                            }
+                            if (update.data.error) {
+                                details = `<br>&nbsp;&nbsp;&nbsp;&nbsp;❌ Error: ${update.data.error}`;
+                            }
+                        }
+                        
+                        log(`📊 Order #${update.orderId} ${statusBadge}${details}`, 'status');
+                        
+                        // Re-enable button when order completes
+                        if (update.status === 'confirmed' || update.status === 'failed') {
+                            setTimeout(() => {
+                                btn.disabled = false;
+                                btn.textContent = 'Submit Another Order';
+                                log('✅ Order processing complete!', 'success');
+                            }, 1000);
+                        }
+                    }
+                };
+                
+                ws.onerror = (err) => {
+                    log('❌ WebSocket error occurred', 'error');
+                    btn.disabled = false;
+                    btn.textContent = 'Submit Order & Connect WebSocket';
+                };
+
+                ws.onclose = () => {
+                    log('🔌 WebSocket connection closed', 'warning');
+                };
+            })
+            .catch(err => {
+                log(`❌ Error: ${err.message}`, 'error');
+                btn.disabled = false;
+                btn.textContent = 'Submit Order & Connect WebSocket';
+            });
+        }
+    </script>
+</body>
+</html>

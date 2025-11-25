@@ -1,0 +1,161 @@
+{
+  "info": {
+    "name": "Order Execution Engine",
+    "description": "API collection for Order Execution Engine with DEX routing and WebSocket status updates",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "Health Check",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/health",
+          "host": ["{{base_url}}"],
+          "path": ["health"]
+        },
+        "description": "Check the health status of the service and its dependencies (Redis, PostgreSQL)"
+      }
+    },
+    {
+      "name": "Get API Info",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/",
+          "host": ["{{base_url}}"]
+        },
+        "description": "Get API information and available endpoints"
+      }
+    },
+    {
+      "name": "Execute Market Order - SOL to USDC",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"type\": \"MARKET\",\n  \"tokenIn\": \"SOL\",\n  \"tokenOut\": \"USDC\",\n  \"amountIn\": 10,\n  \"slippage\": 0.01\n}"
+        },
+        "url": {
+          "raw": "{{base_url}}/api/orders/execute",
+          "host": ["{{base_url}}"],
+          "path": ["api", "orders", "execute"]
+        },
+        "description": "Execute a market order to swap 10 SOL for USDC with 1% slippage. Returns order ID and upgrades to WebSocket for status updates."
+      }
+    },
+    {
+      "name": "Execute Market Order - USDC to SOL",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"type\": \"MARKET\",\n  \"tokenIn\": \"USDC\",\n  \"tokenOut\": \"SOL\",\n  \"amountIn\": 1000,\n  \"slippage\": 0.015\n}"
+        },
+        "url": {
+          "raw": "{{base_url}}/api/orders/execute",
+          "host": ["{{base_url}}"],
+          "path": ["api", "orders", "execute"]
+        },
+        "description": "Execute a market order to swap 1000 USDC for SOL with 1.5% slippage"
+      }
+    },
+    {
+      "name": "Execute Market Order - High Slippage",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"type\": \"MARKET\",\n  \"tokenIn\": \"SOL\",\n  \"tokenOut\": \"BONK\",\n  \"amountIn\": 5,\n  \"slippage\": 0.05\n}"
+        },
+        "url": {
+          "raw": "{{base_url}}/api/orders/execute",
+          "host": ["{{base_url}}"],
+          "path": ["api", "orders", "execute"]
+        },
+        "description": "Execute a market order with 5% slippage tolerance for volatile token pairs"
+      }
+    },
+    {
+      "name": "Get Order by ID",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/api/orders/{{order_id}}",
+          "host": ["{{base_url}}"],
+          "path": ["api", "orders", "{{order_id}}"]
+        },
+        "description": "Get details of a specific order by ID. Replace {{order_id}} with actual order ID from execute response."
+      }
+    },
+    {
+      "name": "Get Queue Statistics",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/api/orders/queue/stats",
+          "host": ["{{base_url}}"],
+          "path": ["api", "orders", "queue", "stats"]
+        },
+        "description": "Get current queue statistics including waiting, active, completed, and failed orders"
+      }
+    },
+    {
+      "name": "WebSocket Connection Example",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "ws://localhost:3000/api/orders/execute?orderId={{order_id}}",
+          "protocol": "ws",
+          "host": ["localhost"],
+          "port": "3000",
+          "path": ["api", "orders", "execute"],
+          "query": [
+            {
+              "key": "orderId",
+              "value": "{{order_id}}",
+              "description": "Order ID from execute response"
+            }
+          ]
+        },
+        "description": "WebSocket connection to receive real-time order status updates. Use a WebSocket client to connect."
+      }
+    }
+  ],
+  "variable": [
+    {
+      "key": "base_url",
+      "value": "http://localhost:3000",
+      "type": "string"
+    },
+    {
+      "key": "order_id",
+      "value": "",
+      "type": "string",
+      "description": "Order ID returned from execute order endpoint"
+    }
+  ]
+}
